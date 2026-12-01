@@ -38,19 +38,7 @@ export function netzLayout(
     nach.get(k.von)?.push(k.nach);
   }
 
-  // Rang per topologischer Sortierung (Kahn); Knoten in Zyklen bekommen Rang 0
-  const rang = new Map<string, number>(ids.map((id) => [id, 0]));
-  const offen = new Map(ids.map((id) => [id, vor.get(id)?.length ?? 0]));
-  const schlange = ids.filter((id) => offen.get(id) === 0);
-  for (let i = 0; i < schlange.length; i++) {
-    const id = schlange[i] as string;
-    for (const n of nach.get(id) ?? []) {
-      rang.set(n, Math.max(rang.get(n) ?? 0, (rang.get(id) ?? 0) + 1));
-      const rest = (offen.get(n) ?? 1) - 1;
-      offen.set(n, rest);
-      if (rest === 0) schlange.push(n);
-    }
-  }
+  const rang = raenge(ids, vor, nach);
 
   const faz = new Map(knoten.map((k) => [k.id, k.faz]));
   const eingabe = new Map(ids.map((id, i) => [id, i]));
@@ -99,6 +87,116 @@ export function netzLayout(
     }),
   );
   return ergebnis;
+}
+
+/** Maße der Anordnung „Zeilen nach Gewerk“ (E-106). */
+export const ZEILEN = {
+  /** Breite der Beschriftungsspalte links (Farbstreifen + Name) */
+  kopf: 170,
+  /** Abstand oberhalb des ersten Knotens einer Zeile */
+  innen: 19,
+} as const;
+
+export interface ZeilenKnoten {
+  id: string;
+  /** Gewerk-Name wie am Vorgang ('' = ohne Gewerk) */
+  gewerk: string;
+  /** gespeicherte waagerechte Position (netz_gx), null = automatisch */
+  x: number | null;
+  faz: number;
+}
+
+export interface GewerkBand<G> {
+  gewerk: G;
+  y: number;
+  hoehe: number;
+}
+
+/**
+ * Anordnung „Zeilen nach Gewerk“ (E-106): je Gewerk ein waagerechtes Band in der Reihenfolge
+ * `baender` (Schlüssel = Gewerk-Name, Vergleich ohne Groß-/Kleinschreibung). Spalte = Rang wie
+ * im freien Auto-Layout; liegen mehrere Knoten eines Gewerks in derselben Spalte, stehen sie
+ * nach FAZ untereinander, das Band wird entsprechend höher. Gespeicherte waagerechte
+ * Positionen überschreiben die Spalte, die Zeile bestimmt immer das Gewerk.
+ */
+export function gewerkZeilenLayout<G extends { name: string }>(
+  knoten: readonly ZeilenKnoten[],
+  kanten: readonly LayoutKante[],
+  baender: readonly G[],
+): {
+  lage: Map<string, { x: number; y: number; manuell: boolean }>;
+  baender: GewerkBand<G>[];
+} {
+  const ids = knoten.map((k) => k.id);
+  const vor = new Map<string, string[]>(ids.map((id) => [id, []]));
+  const nach = new Map<string, string[]>(ids.map((id) => [id, []]));
+  for (const k of kanten) {
+    if (!vor.has(k.nach) || !nach.has(k.von)) continue;
+    vor.get(k.nach)?.push(k.von);
+    nach.get(k.von)?.push(k.nach);
+  }
+  const rang = raenge(ids, vor, nach);
+  const schluessel = (n: string) => n.trim().toLocaleLowerCase('de');
+  const bandIndex = new Map(baender.map((b, i) => [schluessel(b.name), i]));
+
+  // Zellen (Band × Spalte) mit ihren Knoten nach FAZ, dann Eingabereihenfolge
+  const zellen = new Map<string, ZeilenKnoten[]>();
+  knoten.forEach((k) => {
+    const b = bandIndex.get(schluessel(k.gewerk)) ?? baender.length - 1;
+    const z = `${b}|${rang.get(k.id) ?? 0}`;
+    zellen.set(z, [...(zellen.get(z) ?? []), k]);
+  });
+  const zeilenJeBand = baender.map(() => 1);
+  for (const [z, liste] of zellen) {
+    liste.sort((a, b) => a.faz - b.faz);
+    const b = Number(z.split('|')[0]);
+    zeilenJeBand[b] = Math.max(zeilenJeBand[b] ?? 1, liste.length);
+  }
+
+  const ergebnis: GewerkBand<G>[] = [];
+  let y = KNOTEN.rand;
+  baender.forEach((g, i) => {
+    const hoehe = (zeilenJeBand[i] ?? 1) * KNOTEN.reihe;
+    ergebnis.push({ gewerk: g, y, hoehe });
+    y += hoehe;
+  });
+
+  const lage = new Map<string, { x: number; y: number; manuell: boolean }>();
+  for (const [z, liste] of zellen) {
+    const [b, r] = z.split('|').map(Number) as [number, number];
+    const band = ergebnis[b];
+    liste.forEach((k, i) => {
+      const manuell = k.x !== null;
+      lage.set(k.id, {
+        x: k.x ?? KNOTEN.rand + ZEILEN.kopf + r * KNOTEN.spalte,
+        y: (band?.y ?? 0) + ZEILEN.innen + i * KNOTEN.reihe,
+        manuell,
+      });
+    });
+  }
+  return { lage, baender: ergebnis };
+}
+
+/** Rang je Knoten: längster Weg von einem Startknoten (Kahn); Knoten in Zyklen bekommen Rang 0. */
+function raenge(
+  ids: readonly string[],
+  vor: Map<string, string[]>,
+  nach: Map<string, string[]>,
+): Map<string, number> {
+  const rang = new Map<string, number>(ids.map((id) => [id, 0]));
+  const offen = new Map(ids.map((id) => [id, vor.get(id)?.length ?? 0]));
+  const schlange = ids.filter((id) => offen.get(id) === 0);
+  for (let i = 0; i < schlange.length; i++) {
+    const id = schlange[i] as string;
+    for (const n of nach.get(id) ?? []) {
+      rang.set(n, Math.max(rang.get(n) ?? 0, (rang.get(id) ?? 0) + 1));
+      const rest = (offen.get(n) ?? 1) - 1;
+      offen.set(n, rest);
+      if (rest === 0) schlange.push(n);
+    }
+  }
+
+  return rang;
 }
 
 /** Anzahl der Kantenkreuzungen zwischen benachbarten Spalten (für Tests des Layouts). */

@@ -436,6 +436,74 @@ g:hover > .tp-griff,
   border-top: 1px solid #333;
 }
 
+/* Gewerke im Netzplan (E-106, E-107) */
+.np-band {
+  fill: #ffffff;
+  stroke: #d9dde3;
+  stroke-width: 0.75;
+}
+.np-band.gerade {
+  fill: #f7f8fa;
+}
+.np-bandname {
+  font-size: 13px;
+  font-weight: 600;
+  fill: #222;
+}
+.np-bandkuerzel {
+  font-size: 11px;
+  font-weight: 600;
+}
+.np-knoten .np-kuerzel {
+  font-size: 10px;
+  font-weight: 700;
+}
+.np-gewerklegende {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: center;
+}
+.np-gewerklegende-eintrag {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.np-gewerkfarbe {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  flex: none;
+}
+.gewerk-eingabe {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.gewerk-eingabe input {
+  flex: 1;
+}
+.gewerke-tabelle input[type='color'] {
+  width: 34px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.gewerke-zuordnen {
+  margin-top: 12px;
+}
+.gewerke-vorgaenge {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow: auto;
+  columns: 2;
+  font-size: 12px;
+}
+
 /* --- Dialoge --- */
 .dialog-hintergrund {
   position: fixed;

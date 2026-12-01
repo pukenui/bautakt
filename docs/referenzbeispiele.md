@@ -181,3 +181,53 @@ Wie R-01, **Stichtag = Zeitpunkt 100** (Ende AT 100). Ist-Meldungen:
 - Prognostiziertes Projektende **242 AT** (Soll 235 → **+7 AT**).
 - Begonnene Vorgänge: FEZ = max(Stichtag, Ist-Anfang) + Rest; ihre Dauer in der Rückwärtsrechnung ist FEZ − FAZ (2: 25 AT, 3: 22 AT).
 - Fertige Vorgänge liegen fest (SAZ = FAZ, SEZ = FEZ), sind nicht kritisch und haben keinen Puffer.
+
+## R-13 F.1 Netzplan Planungsphase 1 – mehrere Gewerke (E-108)
+
+**Quelle:** Beispiel „F.1 Netzplan Planungsphase 1 – Digital Fabrication Lab“ (Vorgangsknotennetz nach DIN 69900, Planspiel Phase 1). AT 0 = Do 12.11.2026, alle Beziehungen Normalfolge EA ohne Abstand. Die Beziehungen sind aus den Pfeilen des PDFs übernommen.
+
+| Nr. | Vorgang | Gewerk | D | Vorgänger |
+|---|---|---|---|---|
+| 1 | Kick-off, Analyse Bedarfsplan | Gesamtteam | 2 | – |
+| 2 | F.1 Rollen, Aufgaben, Infobedarfe | Termine & Kosten | 2 | `1` |
+| 3 | Raumprogramm, Funktionsschema | Architektur | 3 | `1` |
+| 4 | Tragwerksvarianten, Raster | Tragwerk | 4 | `3` |
+| 5 | Umweltziel EU-Taxonomie, DNSH | Nachhaltigkeit | 2 | `1` |
+| 6 | Entwurf Grundriss, Lageplan, Schnitt | Architektur | 4 | `3` |
+| 7 | D.2 Volumenstrom | TGA Lüften/Kühlen | 2 | `3` |
+| 8 | Heiz- und Kühllast | TGA Heizen/Kühlen | 3 | `6` |
+| 9 | Jour fixe 1: Gesamtkonzept | Gesamtteam | 1 | `2; 4; 5; 6` |
+| 10 | D.3/D.4 Zentrale, Konzept | TGA Lüften/Kühlen | 3 | `7; 9` |
+| 11 | Heiz-/Kühlkonzept | TGA Heizen/Kühlen | 3 | `8; 9` |
+| 12 | Tragwerkskonzept ausarbeiten | Tragwerk | 4 | `9` |
+| 13 | Fassaden-/Gestaltungskonzept | Architektur | 4 | `9` |
+| 14 | F.3a Flächen DIN 277 | Termine & Kosten | 2 | `9` |
+| 15 | D.5 Kanalführung | TGA Lüften/Kühlen | 3 | `10; 12` |
+| 16 | Variantenvergleiche Ökobilanz | Nachhaltigkeit | 4 | `11; 12; 13` |
+| 17 | F.2 Projektterminplan | Termine & Kosten | 4 | `12` |
+| 18 | F.3b Kostenschätzung, BKI | Termine & Kosten | 5 | `10; 11; 12; 13; 14` |
+| 19 | CO₂-Preis-Aufschlag | Nachhaltigkeit | 2 | `16; 18` |
+| 20 | Jour fixe 2: Schnittstellen | Gesamtteam | 1 | `15; 17; 19` |
+| 21 | Finalisieren, Protokolle | Gesamtteam | 2 | `20` |
+| 22 | M3 Abgabestand fertig (Meilenstein) | Gesamtteam | 0 | `21` |
+
+**Sollwerte:**
+
+| Nr. | FAZ | FEZ | SAZ | SEZ | GP | FP | | Nr. | FAZ | FEZ | SAZ | SEZ | GP | FP |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0 | 2 | 0 | 2 | 0 | 0 | | 12 | 10 | 14 | 11 | 15 | 1 | 0 |
+| 2 | 2 | 4 | 8 | 10 | 6 | 5 | | 13 | 10 | 14 | 11 | 15 | 1 | 1 |
+| 3 | 2 | 5 | 2 | 5 | 0 | 0 | | 14 | 10 | 12 | 13 | 15 | 3 | 3 |
+| 4 | 5 | 9 | 6 | 10 | 1 | 0 | | 15 | 14 | 17 | 19 | 22 | 5 | 5 |
+| 5 | 2 | 4 | 8 | 10 | 6 | 5 | | 16 | 15 | 19 | 16 | 20 | 1 | 1 |
+| 6 | 5 | 9 | 5 | 9 | 0 | 0 | | 17 | 14 | 18 | 18 | 22 | 4 | 4 |
+| 7 | 5 | 7 | 10 | 12 | 5 | 3 | | 18 | 15 | 20 | 15 | 20 | 0 | 0 |
+| 8 | 9 | 12 | 9 | 12 | 0 | 0 | | 19 | 20 | 22 | 20 | 22 | 0 | 0 |
+| 9 | 9 | 10 | 10 | 11 | 1 | 0 | | 20 | 22 | 23 | 22 | 23 | 0 | 0 |
+| 10 | 10 | 13 | 12 | 15 | 2 | 1 | | 21 | 23 | 25 | 23 | 25 | 0 | 0 |
+| 11 | 12 | 15 | 12 | 15 | 0 | 0 | | 22 | 25 | 25 | 25 | 25 | 0 | 0 |
+
+- Projektdauer **25 AT** (Ende Mi 16.12.2026), kritischer Pfad **1 → 3 → 6 → 8 → 11 → 18 → 19 → 20 → 21 → 22**.
+- Soll-Ende Fr 18.12.2026 = **27 AT** → offener Puffer (Reserve) **2 AT**; mit Rückwärtsrechnung vom Soll-Ende GP = 2 auf dem kritischen Pfad.
+- Netzplan „Zeilen nach Gewerk“ (E-106): Bänder Gesamtteam, Architektur, Tragwerk, TGA Heizen/Kühlen, TGA Lüften/Kühlen, Nachhaltigkeit, Termine & Kosten; Spalten (Rang) 1 | 2, 3, 5 | 4, 6, 7 | 8, 9 | 10–14 | 15–18 | 19 | 20 | 21 | 22; „Termine & Kosten“ zweizeilig (17 über 18).
+

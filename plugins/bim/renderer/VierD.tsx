@@ -1,5 +1,6 @@
 import type { BautaktApi } from '@bautakt/kern/vertrag';
 import { gewerkFarbe, ortsBaum, type OrtZeile } from '@bautakt/plugin-termine/orte';
+import { gewerkZu, type GewerkZeile } from '@bautakt/plugin-termine/gewerke';
 import { Dialog } from '@bautakt/ui';
 import { useEffect, useMemo, useState } from 'react';
 import type { BauteilZeile, GeschossZeile } from '../gemeinsam/typen.js';
@@ -43,6 +44,8 @@ export interface Plan4d {
     bauteil_refs: string;
   }[];
   orte: OrtZeile[];
+  /** Gewerkeliste des Projekts (E-105); fehlt bei älteren Abfragen */
+  gewerke?: GewerkZeile[];
   berechnung: { ok: boolean; termine?: Record<string, { anfang: string; ende: string }> };
   vergleich: {
     standName: string;
@@ -149,6 +152,7 @@ export function zustand4dSzene(
   z: Zustand4d,
   gewerk: string,
   optionen: { geist: boolean; gewerk: boolean },
+  gewerke?: readonly GewerkZeile[],
 ): { code: 0 | 1 | 3 | 4; farbe?: [number, number, number] } {
   switch (z) {
     case 'zukunft':
@@ -156,7 +160,10 @@ export function zustand4dSzene(
     case 'laufend':
       return {
         code: 4,
-        farbe: optionen.gewerk && gewerk.trim() ? hexRgb(gewerkFarbe(gewerk)) : FARBE_LAUFEND,
+        farbe:
+          optionen.gewerk && gewerk.trim()
+            ? hexRgb(gewerke ? gewerkZu(gewerke, gewerk).farbe : gewerkFarbe(gewerk))
+            : FARBE_LAUFEND,
       };
     case 'verspaetet':
       return { code: 4, farbe: FARBE_VERSPAETET };

@@ -407,3 +407,82 @@ describe('R-12 Fertigteilhalle mit Ist-Stand zum Stichtag (Prognose)', () => {
     expect(e.vorgaenge.get('b')).toMatchObject({ faz: 2, status: 'geplant' });
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// R-13 F.1 Netzplan Planungsphase 1 (Planspiel, mehrere Gewerke) – Sollwerte aus dem Beispiel-PDF
+const R13: Zeile[] = [
+  { nr: '1', dauer: 2 },
+  { nr: '2', dauer: 2, vorgaenger: '1' },
+  { nr: '3', dauer: 3, vorgaenger: '1' },
+  { nr: '4', dauer: 4, vorgaenger: '3' },
+  { nr: '5', dauer: 2, vorgaenger: '1' },
+  { nr: '6', dauer: 4, vorgaenger: '3' },
+  { nr: '7', dauer: 2, vorgaenger: '3' },
+  { nr: '8', dauer: 3, vorgaenger: '6' },
+  { nr: '9', dauer: 1, vorgaenger: '2; 4; 5; 6' },
+  { nr: '10', dauer: 3, vorgaenger: '7; 9' },
+  { nr: '11', dauer: 3, vorgaenger: '8; 9' },
+  { nr: '12', dauer: 4, vorgaenger: '9' },
+  { nr: '13', dauer: 4, vorgaenger: '9' },
+  { nr: '14', dauer: 2, vorgaenger: '9' },
+  { nr: '15', dauer: 3, vorgaenger: '10; 12' },
+  { nr: '16', dauer: 4, vorgaenger: '11; 12; 13' },
+  { nr: '17', dauer: 4, vorgaenger: '12' },
+  { nr: '18', dauer: 5, vorgaenger: '10; 11; 12; 13; 14' },
+  { nr: '19', dauer: 2, vorgaenger: '16; 18' },
+  { nr: '20', dauer: 1, vorgaenger: '15; 17; 19' },
+  { nr: '21', dauer: 2, vorgaenger: '20' },
+  { nr: '22', dauer: 0, vorgaenger: '21', typ: 'meilenstein' },
+];
+
+/** [FAZ, FEZ, SAZ, SEZ, GP, FP] je Nr. */
+const R13_SOLL: Record<string, [number, number, number, number, number, number]> = {
+  '1': [0, 2, 0, 2, 0, 0],
+  '2': [2, 4, 8, 10, 6, 5],
+  '3': [2, 5, 2, 5, 0, 0],
+  '4': [5, 9, 6, 10, 1, 0],
+  '5': [2, 4, 8, 10, 6, 5],
+  '6': [5, 9, 5, 9, 0, 0],
+  '7': [5, 7, 10, 12, 5, 3],
+  '8': [9, 12, 9, 12, 0, 0],
+  '9': [9, 10, 10, 11, 1, 0],
+  '10': [10, 13, 12, 15, 2, 1],
+  '11': [12, 15, 12, 15, 0, 0],
+  '12': [10, 14, 11, 15, 1, 0],
+  '13': [10, 14, 11, 15, 1, 1],
+  '14': [10, 12, 13, 15, 3, 3],
+  '15': [14, 17, 19, 22, 5, 5],
+  '16': [15, 19, 16, 20, 1, 1],
+  '17': [14, 18, 18, 22, 4, 4],
+  '18': [15, 20, 15, 20, 0, 0],
+  '19': [20, 22, 20, 22, 0, 0],
+  '20': [22, 23, 22, 23, 0, 0],
+  '21': [23, 25, 23, 25, 0, 0],
+  '22': [25, 25, 25, 25, 0, 0],
+};
+
+describe('R-13 F.1 Netzplan Planungsphase 1 (mehrere Gewerke)', () => {
+  it('Sollwerte aus dem Beispiel, Projektdauer 25 AT, kritischer Pfad', () => {
+    const soll = Object.fromEntries(
+      Object.entries(R13_SOLL).map(([n, [faz, fez, saz, sez, gp, fp]]) => [
+        n,
+        { faz, fez, saz, sez, gp, fp, kritisch: gp === 0 },
+      ]),
+    );
+    const e = pruefe(R13, soll);
+    expect(e.projektende).toBe(25);
+    expect(nr(e.kritischerPfad)).toEqual(['1', '3', '6', '8', '11', '18', '19', '20', '21', '22']);
+  });
+
+  it('Soll-Ende 27 AT (Fr 18.12.): offener Puffer 2 AT auf dem kritischen Pfad', () => {
+    const { vorgaenge, beziehungen } = plan(R13);
+    const e = netzplanBerechnen(vorgaenge, beziehungen, {
+      sollEnde: 27,
+      rueckwaertsVon: 'soll_ende',
+    });
+    expect(e.projektende).toBe(25);
+    expect(e.abweichungSollEnde).toBe(-2);
+    expect(e.vorgaenge.get('v22')).toMatchObject({ sez: 27, gp: 2 });
+    expect(e.vorgaenge.get('v1')).toMatchObject({ saz: 2, gp: 2 });
+  });
+});

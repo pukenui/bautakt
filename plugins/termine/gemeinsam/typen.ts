@@ -3,6 +3,7 @@ import type { Art, Einheit, Vorgangsstatus } from '@bautakt/rechnen-termine';
 
 export type PlanArt = 'bauablauf' | 'rollen' | 'frei';
 export type VorgangTyp = 'vorgang' | 'sammel' | 'meilenstein';
+export type NetzAnordnung = 'frei' | 'gewerk';
 export type BedingungTyp = 'keine' | 'nicht_frueher_als' | 'muss_enden_am';
 
 export interface PlanZeile {
@@ -15,6 +16,8 @@ export interface PlanZeile {
   kalender_id: string | null;
   /** Stichtag der Prognose (E-32); null = reiner Plan ohne Ist-Stand. */
   stichtag: string | null;
+  /** Anordnung des Netzplans (E-106): frei oder in Zeilen je Gewerk */
+  netz_anordnung: NetzAnordnung;
 }
 
 export interface KalenderDaten {
@@ -62,6 +65,8 @@ export interface VorgangZeile {
   schnittstelle: number; // 0/1
   netz_x: number | null;
   netz_y: number | null;
+  /** waagerechte Position in der Anordnung „Zeilen nach Gewerk“ (E-106); null = automatisch */
+  netz_gx: number | null;
 }
 
 /** Vorgang in Baumreihenfolge mit Gliederungsebene. */
@@ -193,6 +198,7 @@ export interface AufwandHinweis {
 }
 
 export type { OrtZeile } from './orte.js';
+export type { GewerkZeile } from './gewerke.js';
 
 export interface PlanDaten {
   plan: PlanZeile;
@@ -209,6 +215,8 @@ export interface PlanDaten {
   aufwand: Record<string, AufwandHinweis>;
   /** Ortsstruktur des Projekts (E-67) */
   orte: import('./orte.js').OrtZeile[];
+  /** Gewerkeliste des Projekts in Reihenfolge (E-105) */
+  gewerke: import('./gewerke.js').GewerkZeile[];
 }
 
 /** Felder, die der Befehl `vorgang.aendern` setzen darf. */

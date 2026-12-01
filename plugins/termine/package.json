@@ -7,7 +7,8 @@
   "exports": {
     "./main": "./main/index.ts",
     "./renderer": "./renderer/index.tsx",
-    "./orte": "./gemeinsam/orte.ts"
+    "./orte": "./gemeinsam/orte.ts",
+    "./gewerke": "./gemeinsam/gewerke.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

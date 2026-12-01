@@ -1,7 +1,8 @@
 import { tagVonDatum } from '@bautakt/rechnen-kalender';
 import type { AnsichtProps } from '@bautakt/ui';
 import { useCallback, useMemo, useState } from 'react';
-import { blattAnzahl, gewerkFarbe, ortsBaum, ortsBereich } from '../gemeinsam/orte.js';
+import { gewerkZu } from '../gemeinsam/gewerke.js';
+import { blattAnzahl, ortsBaum, ortsBereich } from '../gemeinsam/orte.js';
 import { datumKurz, useBefehl, useKalender, usePlan } from './daten.js';
 import { KeinPlan, Kennzahlen, PlanLeiste } from './gemeinsam.js';
 import { PlanDialoge, type DialogZustand } from './PlanDialoge.js';
@@ -262,7 +263,7 @@ export function LinienAnsicht({ api, status, datenstand }: AnsichtProps) {
             {/* Vorgänge */}
             {linien.map(({ v, t, b }) => {
               const kritisch = t.kritisch;
-              const farbe = kritisch ? '#d64541' : gewerkFarbe(v.gewerk);
+              const farbe = kritisch ? '#d64541' : gewerkZu(daten.gewerke, v.gewerk).farbe;
               const klasse = `ld-vorgang${v.id === auswahl ? ' gewaehlt' : ''}`;
               const ereignis = {
                 onMouseDown: () => setzen({ auswahl: v.id }),
@@ -300,7 +301,7 @@ export function LinienAnsicht({ api, status, datenstand }: AnsichtProps) {
         <div className="tp-legende">
           {gewerke.map((g) => (
             <span key={g || '–'} className="tp-legende-eintrag">
-              <span className="ld-farbe" style={{ background: gewerkFarbe(g) }} />{' '}
+              <span className="ld-farbe" style={{ background: gewerkZu(daten.gewerke, g).farbe }} />{' '}
               {g || 'ohne Gewerk'}
             </span>
           ))}

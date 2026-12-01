@@ -9,6 +9,7 @@ import { IMPORT_BEFEHL } from './importBefehl.js';
 import { msProjectExport, msProjectLesen } from './msproject.js';
 import { MTA_BEFEHLE, mtaLaden } from './mta.js';
 import { ORTE_BEFEHLE } from './orte.js';
+import { GEWERK_BEFEHLE, gewerkeLesen } from './gewerke.js';
 import { vorgangslisteExcel } from './excel.js';
 import { planDatenLaden } from './daten.js';
 import { termineStaende } from './staende.js';
@@ -22,13 +23,14 @@ export type { PlanZeile } from '../gemeinsam/typen.js';
 export const terminePlugin: BautaktPlugin = {
   id: 'termine',
   name: 'Terminplanung',
-  version: '0.8.0',
+  version: '0.9.0',
   tabellenPraefix: 't_',
   migrationen: MIGRATIONEN,
 
   aktivieren(ctx) {
     for (const b of BEFEHLE) ctx.befehle.registrieren(b);
     for (const b of ORTE_BEFEHLE) ctx.befehle.registrieren(b);
+    for (const b of GEWERK_BEFEHLE) ctx.befehle.registrieren(b);
     for (const b of MTA_BEFEHLE) ctx.befehle.registrieren(b);
     ctx.befehle.registrieren(IMPORT_BEFEHL);
     // MS-Project-XML (E-79, E-80)
@@ -82,6 +84,11 @@ export const terminePlugin: BautaktPlugin = {
     const plaene = () => ctx.db.lesen<PlanZeile>('SELECT * FROM t_plan ORDER BY id');
 
     ctx.abfragen.registrieren({ name: 'plaene', schema: z.undefined(), ausfuehren: plaene });
+    ctx.abfragen.registrieren({
+      name: 'gewerke',
+      schema: z.undefined(),
+      ausfuehren: (db) => gewerkeLesen(db),
+    });
     ctx.abfragen.registrieren({
       name: 'plan',
       schema: z.object({

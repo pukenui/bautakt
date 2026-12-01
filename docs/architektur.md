@@ -133,10 +133,11 @@ interface RendererModul {
 
 | Tabelle | Wichtige Felder |
 |---|---|
-| `t_plan` | id, name, art (`bauablauf` \| `rollen` \| frei), projektstart (Datum), soll_ende (Datum, optional), rueckwaerts_von (`berechnet` \| `soll_ende`), kalender_id |
+| `t_plan` | id, name, art (`bauablauf` \| `rollen` \| frei), projektstart (Datum), soll_ende (Datum, optional), rueckwaerts_von (`berechnet` \| `soll_ende`), kalender_id, netz_anordnung (`frei` \| `gewerk`) |
 | `t_kalender` | id, arbeitstage (Mo–So Maske, Standard Mo–Fr), bundesland (Standard NW) |
 | `t_ruhezeit` | id, kalender_id, von, bis, name |
-| `t_vorgang` | id, plan_id, parent_id, sortierung, nr, name, typ (`vorgang` \| `sammel` \| `meilenstein`), dauer_at, quelle_annahme, anmerkung, gewerk, rolle, risiko, info_braucht, info_liefert, dauer_herleitung (Formelzeile), aufwand_ref (Bibliothek-Kopie), bauteil_refs (JSON, leer bis BIM), ort_von, ort_bis, bedingung_typ (`keine` \| `nicht_frueher_als` \| `muss_enden_am`), bedingung_datum, schnittstelle (bool), netz_x, netz_y |
+| `t_vorgang` | id, plan_id, parent_id, sortierung, nr, name, typ (`vorgang` \| `sammel` \| `meilenstein`), dauer_at, quelle_annahme, anmerkung, gewerk, rolle, risiko, info_braucht, info_liefert, dauer_herleitung (Formelzeile), aufwand_ref (Bibliothek-Kopie), bauteil_refs (JSON, leer bis BIM), ort_von, ort_bis, bedingung_typ (`keine` \| `nicht_frueher_als` \| `muss_enden_am`), bedingung_datum, schnittstelle (bool), netz_x, netz_y, netz_gx (Anordnung nach Gewerk) |
+| `t_gewerk` | id, name, kuerzel, farbe (#rrggbb), reihenfolge – je Projekt, Vorgänge verweisen über den Namen (E-105) |
 | `t_beziehung` | id, von_id, nach_id, art (`EA` \| `AA` \| `EE` \| `AE`), abstand (ganzzahlig, auch negativ), einheit (`AT` \| `KT`) |
 | `t_ort` | id, parent_id, name, reihenfolge |
 | `t_ist` | vorgang_id, stichtag, ist_anfang, ist_ende, fertig_prozent, restdauer_at, ursache (Liste), ursache_text |
@@ -431,3 +432,12 @@ Präzisierungen der Rechenregeln aus Abschnitt 5, wie sie in `packages/rechnen-*
 - **Oberfläche (`renderer/VierD.tsx`):** Umschalter „⏱ 4D“, Leiste unter der 3D-Ansicht (Plan, Soll-Stand, Abspielen, Schieber in Kalendertagen, Tempo, Geist, Gewerk, Legende mit Anzahl), Dialog „4D-Verknüpfungen“ (Reiter Vorgänge mit Regeln/Vorschlag, Reiter Orte ↔ Geschosse/Zonen mit „Gleiche Namen zuordnen“), 🔗 an Zweigen der Bauteilliste und in den Eigenschaften (Vorgänge des Bauteils). Das BIM-Renderer-Plugin liest Termine-Abfragen (`plaene`, `plan` mit `sollStandId`) und Kern-Stände und schreibt über den Termine-Befehl.
 - **Darstellung:** Zustand je Punkt im Shader um 3 (Geist: Rasterung per `discard` statt Transparenz, keine Sortierprobleme) und 4 (Tönung über das Attribut `toenung`) erweitert. Bildexport: `ModellSzene.bild()` (preserveDrawingBuffer) → 2D-Canvas mit Datum, Plan, Soll und Legende → Download; der Desktop-Main lässt nur Data-URL-Downloads zu (Speichern-Dialog, in Entwicklungs-Builds `BAUTAKT_TEST_EXPORT_ORDNER`).
 - **Neu einlesen:** der Änderungsbericht nennt je Vorgang die Zahl entfernter und geänderter verknüpfter Bauteile (über `ctx.abfragen.ausfuehren('termine', …)`).
+
+## 29. Umsetzungsnotizen (Gewerke im Netzplan, E-105–E-108)
+
+- **Daten (Migration 8):** `t_gewerk` (id, name, kuerzel, farbe, reihenfolge) mit `t_gewerk_stand`; `t_plan.netz_anordnung` (`frei` | `gewerk`), `t_vorgang.netz_gx` (waagerechte Lage in Gewerk-Zeilen), beide auch in den Stand-Tabellen. Der Datenschritt legt aus den bisherigen `t_vorgang.gewerk`-Texten Einträge an (erste Schreibweise, Kurzzeichen-Vorschlag, bisherige Hash-Farbe `gewerkFarbe`).
+- **Reine Logik `plugins/termine/gemeinsam/gewerke.ts`** (Export `@bautakt/plugin-termine/gewerke`): `gewerkSchluessel` (trim + Kleinschreibung), `gewerkZu` (Name → Anzeige mit Kurzzeichen/Farbe, Namen ohne Eintrag mit Hash-Farbe), `gewerkReihenfolge` (Listenreihenfolge, fremde Namen, „ohne Gewerk“ zuletzt), `kuerzelVorschlag`, `naechsteFarbe`, `aufgehellt`. `gewerkFarbe` ist von `orte.ts` hierher gezogen (dort weiter exportiert).
+- **Befehle (`main/gewerke.ts`):** `gewerk.anlegen`, `gewerk.aendern` (Umbenennen ändert alle passenden Vorgänge aller Pläne), `gewerk.verschieben`, `gewerk.loeschen` (Vorgänge → ''), `gewerk.zuordnen` (mehrere Vorgänge, `gewerkId: null` = ohne). `vorgang.aendern` und `plan.importieren` rufen `gewerkSicherstellen` auf. `plan.aendern` kennt `netz_anordnung`; `netz.position` und `netz.zuruecksetzen` haben `anordnung` (bei `gewerk` nur `netz_gx`). Abfrage `termine:gewerke`; `PlanDaten.gewerke`.
+- **Layout (`renderer/netzlayout.ts`):** `gewerkZeilenLayout` nutzt denselben Rang wie `netzLayout` (`raenge`), x = Rand + Kopfspalte (170 px) + Rang × Spaltenbreite oder `netz_gx`, je Band so viele Unterzeilen wie Knoten eines Gewerks in einer Spalte (nach FAZ). `netzAnordnen(daten)` in `netzgrafik.tsx` wählt die Anordnung für Ansicht und Druck; `GewerkBaender`, `GewerkLegende`, `NetzKnotenInhalt` mit `gewerk`.
+- **Oberfläche:** Netzplan-Werkzeugleiste mit Auswahl „Anordnung“ und Knopf „Gewerke …“ (`GewerkeDialog`: Liste mit Farbe, Kurzzeichen, Name, Anzahl im Plan, Reihenfolge, Löschen; „Vorgänge zuordnen“). Vorgangsdialog: Gewerk mit Vorschlagsliste und Farbmarke. Liniendiagramm und BIM-4D (`zustand4dSzene(…, gewerke)`) lesen die Listenfarbe.
+

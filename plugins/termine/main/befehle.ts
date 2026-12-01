@@ -17,6 +17,7 @@ import {
 import { z } from 'zod';
 import type { BeziehungZeile, VorgangZeile } from '../gemeinsam/typen.js';
 import { beziehungenLesen, heuteIso, planLesen, vorgaengeLesen } from './daten.js';
+import { gewerkSicherstellen } from './gewerke.js';
 
 // --- Schemas -----------------------------------------------------------------------------
 const id = z.string().min(1);
@@ -230,6 +231,7 @@ export const BEFEHLE: Def[] = [
       soll_ende: datum.nullable().optional(),
       rueckwaerts_von: z.enum(['berechnet', 'soll_ende']).optional(),
       stichtag: datum.nullable().optional(),
+      netz_anordnung: z.enum(['frei', 'gewerk']).optional(),
     }),
     ausfuehren(tx, d) {
       const alt = planLesen(tx, d.id);
@@ -442,6 +444,8 @@ export const BEFEHLE: Def[] = [
       for (const o of [d.felder.ort_von, d.felder.ort_bis])
         if (o && !tx.eins('SELECT 1 FROM t_ort WHERE id = ?', o))
           throw fehler('Den Ort gibt es in der Ortsstruktur nicht (mehr).');
+      // Neues Gewerk kommt in die Gewerkeliste, bekanntes in deren Schreibweise (E-105)
+      if (d.felder.gewerk !== undefined) f['gewerk'] = gewerkSicherstellen(tx, d.felder.gewerk);
       tx.aendern('t_vorgang', v.id, f);
     },
   }),
@@ -709,22 +713,33 @@ export const BEFEHLE: Def[] = [
     titel: 'Netzplan-Knoten verschieben',
     schema: z.object({
       positionen: z.array(z.object({ id, x: z.number().finite(), y: z.number().finite() })).min(1),
+      /** Anordnung „Zeilen nach Gewerk“: nur die waagerechte Lage wird gespeichert (E-106) */
+      anordnung: z.enum(['frei', 'gewerk']).optional(),
     }),
     ausfuehren(tx, d) {
       for (const p of d.positionen)
-        tx.aendern('t_vorgang', p.id, { netz_x: Math.round(p.x), netz_y: Math.round(p.y) });
+        tx.aendern(
+          't_vorgang',
+          p.id,
+          d.anordnung === 'gewerk'
+            ? { netz_gx: Math.round(p.x) }
+            : { netz_x: Math.round(p.x), netz_y: Math.round(p.y) },
+        );
     },
   }),
   def({
     name: 'netz.zuruecksetzen',
     titel: 'Netzplan automatisch anordnen',
-    schema: z.object({ planId: id }),
+    schema: z.object({ planId: id, anordnung: z.enum(['frei', 'gewerk']).optional() }),
     ausfuehren(tx, d) {
+      const gewerk = d.anordnung === 'gewerk';
       for (const v of tx.lesen<{ id: string }>(
-        'SELECT id FROM t_vorgang WHERE plan_id = ? AND (netz_x IS NOT NULL OR netz_y IS NOT NULL)',
+        gewerk
+          ? 'SELECT id FROM t_vorgang WHERE plan_id = ? AND netz_gx IS NOT NULL'
+          : 'SELECT id FROM t_vorgang WHERE plan_id = ? AND (netz_x IS NOT NULL OR netz_y IS NOT NULL)',
         d.planId,
       )) {
-        tx.aendern('t_vorgang', v.id, { netz_x: null, netz_y: null });
+        tx.aendern('t_vorgang', v.id, gewerk ? { netz_gx: null } : { netz_x: null, netz_y: null });
       }
     },
   }),

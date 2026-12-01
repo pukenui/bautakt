@@ -1,3 +1,4 @@
+import type { GewerkZeile } from '../gemeinsam/gewerke.js';
 import type { OrtZeile } from '../gemeinsam/orte.js';
 import { aufwandHinweise } from './aufwand.js';
 import { BautaktFehler, type PluginDb } from '@bautakt/kern';
@@ -155,6 +156,7 @@ export function planDatenLaden(
     : null;
   const aufwand = aufwandHinweise(db, planId, aktuelleVersion);
   const orte = db.lesen<OrtZeile>('SELECT * FROM t_ort ORDER BY reihenfolge');
+  const gewerke = db.lesen<GewerkZeile>('SELECT * FROM t_gewerk ORDER BY reihenfolge');
   return {
     plan,
     kalender,
@@ -166,6 +168,7 @@ export function planDatenLaden(
     vergleich,
     aufwand,
     orte,
+    gewerke,
   };
 }
 

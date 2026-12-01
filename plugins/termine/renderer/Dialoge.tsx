@@ -3,6 +3,7 @@ import type { Art, Einheit } from '@bautakt/rechnen-termine';
 import { Begriff, Dialog } from '@bautakt/ui';
 import { useState, type ReactNode } from 'react';
 import type { BedingungTyp, PlanDaten, VorgangFelder, VorgangTyp } from '../gemeinsam/typen.js';
+import { gewerkeSortiert, gewerkZu } from '../gemeinsam/gewerke.js';
 import { ortsBaum } from '../gemeinsam/orte.js';
 import { ART_TEXT, datumKurz } from './daten.js';
 
@@ -208,7 +209,25 @@ export function VorgangDialog(props: {
           </>
         )}
         <Feld label="Gewerk">
-          <input value={f.gewerk} onChange={(e) => setze('gewerk', e.target.value)} />
+          <span className="gewerk-eingabe">
+            <span
+              className="np-gewerkfarbe"
+              style={{ background: gewerkZu(props.daten.gewerke, f.gewerk).farbe }}
+            />
+            <input
+              value={f.gewerk}
+              list="tp-gewerke-liste"
+              title="Aus der Gewerkeliste wählen; ein neuer Name wird als Gewerk angelegt"
+              onChange={(e) => setze('gewerk', e.target.value)}
+            />
+            <datalist id="tp-gewerke-liste">
+              {gewerkeSortiert(props.daten.gewerke).map((g) => (
+                <option key={g.id} value={g.name}>
+                  {g.kuerzel}
+                </option>
+              ))}
+            </datalist>
+          </span>
         </Feld>
         <Feld label="Rolle/verantwortlich">
           <input value={f.rolle} onChange={(e) => setze('rolle', e.target.value)} />

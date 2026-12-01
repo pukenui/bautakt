@@ -1,9 +1,12 @@
 import type { DruckProps } from '@bautakt/ui';
 import { useEffect, useState } from 'react';
 import type { PlanDaten } from '../../gemeinsam/typen.js';
-import { KNOTEN, netzLayout } from '../netzlayout.js';
+import { KNOTEN } from '../netzlayout.js';
 import {
+  GewerkBaender,
+  GewerkLegende,
   knotenKlasse,
+  netzAnordnen,
   NetzKantenLinie,
   NetzKnotenInhalt,
   NetzPfeilMarker,
@@ -36,21 +39,25 @@ export function DruckNetzplan({ api, parameter, format, projektname, fertig, feh
   if (!daten || !daten.berechnung.ok) return null;
   const ber = daten.berechnung;
   const knoten = daten.vorgaenge.filter((v) => v.typ !== 'sammel');
-  const lage = netzLayout(
-    knoten.map((v) => ({ id: v.id, x: v.netz_x, y: v.netz_y, faz: ber.termine[v.id]?.faz ?? 0 })),
-    daten.beziehungen.map((b) => ({ von: b.von_id, nach: b.nach_id })),
-  );
-  const pos = (id: string) => lage.get(id) ?? { x: 0, y: 0 };
+  const anordnung = netzAnordnen(daten);
+  const inZeilen = anordnung.anordnung === 'gewerk';
+  const pos = (id: string) => anordnung.lage.get(id) ?? { x: 0, y: 0 };
   const kanten = netzKanten(daten.beziehungen, pos);
   const krit = new Set(ber.kritischeBeziehungen);
 
   // Zeichnungsgrenzen (inkl. Umwege unterhalb der Knoten)
   const xs = knoten.map((v) => pos(v.id).x);
   const ys = knoten.map((v) => pos(v.id).y);
-  const minX = Math.min(0, ...xs) - 10;
-  const minY = Math.min(0, ...ys) - 10;
-  const breite = Math.max(200, ...xs.map((x) => x + KNOTEN.breite + 20)) - minX;
-  const hoehe = Math.max(100, ...ys.map((y) => y + KNOTEN.hoehe + 40)) - minY;
+  const minX = inZeilen ? 0 : Math.min(0, ...xs) - 10;
+  const minY = inZeilen ? (anordnung.baender[0]?.y ?? 0) - 2 : Math.min(0, ...ys) - 10;
+  const rechts = Math.max(200, ...xs.map((x) => x + KNOTEN.breite + 20));
+  const breite = rechts - minX;
+  const hoehe =
+    Math.max(
+      100,
+      ...ys.map((y) => y + KNOTEN.hoehe + 40),
+      ...anordnung.baender.map((b) => b.y + b.hoehe + 2),
+    ) - minY;
 
   const verfuegbarH = INNEN.hoehe - KOPF_HOEHE - FUSS_HOEHE - 10;
   const einpassen = Math.min(1, INNEN.breite / breite, verfuegbarH / hoehe);
@@ -83,6 +90,7 @@ export function DruckNetzplan({ api, parameter, format, projektname, fertig, feh
             className="druck-netz"
           >
             <NetzPfeilMarker />
+            {inZeilen && <GewerkBaender baender={anordnung.baender} breite={rechts} />}
             {kanten.map((kante) => (
               <g key={kante.b.id} className={`np-kante${krit.has(kante.b.id) ? ' kritisch' : ''}`}>
                 <NetzKantenLinie k={kante} kritisch={krit.has(kante.b.id)} />
@@ -93,7 +101,12 @@ export function DruckNetzplan({ api, parameter, format, projektname, fertig, feh
               const t = ber.termine[v.id];
               return (
                 <g key={v.id} transform={`translate(${p.x},${p.y})`} className={knotenKlasse(v, t)}>
-                  <NetzKnotenInhalt v={v} t={t} rollen={daten.plan.art === 'rollen'} />
+                  <NetzKnotenInhalt
+                    v={v}
+                    t={t}
+                    rollen={daten.plan.art === 'rollen'}
+                    gewerk={anordnung.gewerkVon(v)}
+                  />
                 </g>
               );
             })}
@@ -109,6 +122,7 @@ export function DruckNetzplan({ api, parameter, format, projektname, fertig, feh
                 Zeiten in Arbeitstagen (AT), Zeitpunkte ab 0. Am Pfeil: Beziehung und Abstand (z. B.
                 +10EA). Rot und dick: kritischer Weg.
               </span>
+              <GewerkLegende gewerke={anordnung.gewerke} />
             </div>
             {massstab < 1 && (
               <div className="druck-hinweis">Maßstab {Math.round(massstab * 100)} %</div>

@@ -10,6 +10,7 @@ const TABELLEN = [
   't_beziehung',
   't_aufwand',
   't_ort',
+  't_gewerk',
 ] as const;
 
 /** Spalten einer Tabelle (ohne Berechnung, nur Lesen über PRAGMA). */

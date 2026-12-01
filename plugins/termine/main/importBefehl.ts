@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { BeziehungZeile, VorgangZeile } from '../gemeinsam/typen.js';
 import { zugehoerigeLoeschen } from './befehle.js';
 import { heuteIso, planDatenLaden, planLesen } from './daten.js';
+import { gewerkSicherstellen } from './gewerke.js';
 
 const fehler = (m: string) => new BautaktFehler('BEFEHL_DATEN', m);
 const datum = z.string().refine((d) => {
@@ -168,7 +169,7 @@ export const IMPORT_BEFEHL = {
         dauer_at: v.typ === 'vorgang' ? v.dauer : 0,
         quelle_annahme: v.quelle_annahme,
         anmerkung: v.anmerkung,
-        gewerk: v.gewerk,
+        gewerk: gewerkSicherstellen(tx, v.gewerk),
         rolle: v.rolle,
         bedingung_typ: v.bedingung_typ,
         bedingung_datum: v.bedingung_datum,

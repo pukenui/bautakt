@@ -81,20 +81,5 @@ export function taktDauerVorschlag(dauer: number, orte: number): number {
   return Math.max(1, Math.ceil(dauer / Math.max(1, orte)));
 }
 
-/** Gewerk → feste Farbe für das Liniendiagramm (gleiches Gewerk, gleiche Farbe). */
-const FARBEN = [
-  '#1f5fa8',
-  '#2e7d32',
-  '#8e44ad',
-  '#e07b00',
-  '#00838f',
-  '#6d4c41',
-  '#c2185b',
-  '#5d6d7e',
-];
-export function gewerkFarbe(gewerk: string): string {
-  if (!gewerk.trim()) return '#4a4a46';
-  let h = 0;
-  for (const z of gewerk.trim().toLowerCase()) h = (h * 31 + z.charCodeAt(0)) >>> 0;
-  return FARBEN[h % FARBEN.length] ?? '#4a4a46';
-}
+/** Farbe je Gewerk – seit E-105 in der Gewerkeliste; hier für bestehende Importe. */
+export { gewerkFarbe } from './gewerke.js';

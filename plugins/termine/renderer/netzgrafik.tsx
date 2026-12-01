@@ -1,5 +1,16 @@
-import type { BeziehungZeile, VorgangMitEbene, VorgangTermine } from '../gemeinsam/typen.js';
-import { KNOTEN } from './netzlayout.js';
+import {
+  aufgehellt,
+  gewerkReihenfolge,
+  gewerkZu,
+  type GewerkAnzeige,
+} from '../gemeinsam/gewerke.js';
+import type {
+  BeziehungZeile,
+  PlanDaten,
+  VorgangMitEbene,
+  VorgangTermine,
+} from '../gemeinsam/typen.js';
+import { gewerkZeilenLayout, KNOTEN, netzLayout, ZEILEN, type GewerkBand } from './netzlayout.js';
 
 export type Punkt = { x: number; y: number };
 
@@ -107,10 +118,13 @@ export function NetzKnotenInhalt({
   v,
   t,
   rollen,
+  gewerk,
 }: {
   v: VorgangMitEbene;
   t: VorgangTermine | undefined;
   rollen: boolean;
+  /** Gewerk des Vorgangs: Kopfzeile in seiner Farbe (E-107) */
+  gewerk?: GewerkAnzeige | undefined;
 }) {
   const w = KNOTEN.breite;
   const h = KNOTEN.zeile;
@@ -119,6 +133,19 @@ export function NetzKnotenInhalt({
   return (
     <>
       <rect width={w} height={KNOTEN.hoehe} className="np-rahmen" />
+      {gewerk?.name && (
+        <>
+          <rect
+            x={0.6}
+            y={0.6}
+            width={w - 1.2}
+            height={h - 0.6}
+            fill={aufgehellt(gewerk.farbe, 0.28)}
+            className="np-gewerkkopf"
+          />
+          <rect x={0.6} y={0.6} width={4} height={h - 0.6} fill={gewerk.farbe} />
+        </>
+      )}
       <line x1={0} x2={w} y1={h} y2={h} />
       <line x1={0} x2={w} y1={2 * h} y2={2 * h} />
       <line x1={z3} x2={z3} y1={h} y2={2 * h} />
@@ -126,9 +153,17 @@ export function NetzKnotenInhalt({
       <line x1={z4} x2={z4} y1={2 * h} y2={KNOTEN.hoehe} />
       <line x1={2 * z4} x2={2 * z4} y1={2 * h} y2={KNOTEN.hoehe} />
       <line x1={3 * z4} x2={3 * z4} y1={2 * h} y2={KNOTEN.hoehe} />
-      <text x={6} y={15} className="np-titel">
-        {kuerzen(`${v.nr} ${v.name}${rollen && v.rolle ? ` (${v.rolle})` : ''}`, 30)}
+      <text x={gewerk?.name ? 9 : 6} y={15} className="np-titel">
+        {kuerzen(
+          `${v.nr} ${v.name}${rollen && v.rolle ? ` (${v.rolle})` : ''}`,
+          gewerk?.kuerzel ? 26 : 30,
+        )}
       </text>
+      {gewerk?.kuerzel && (
+        <text x={w - 5} y={15} textAnchor="end" className="np-kuerzel" fill={gewerk.farbe}>
+          {gewerk.kuerzel}
+        </text>
+      )}
       {t && (
         <>
           <text x={z3 / 2} y={h + 15} textAnchor="middle">
@@ -166,3 +201,95 @@ export function NetzKnotenInhalt({
 function kuerzen(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
+
+export type Lage = Map<string, { x: number; y: number; manuell: boolean }>;
+
+export interface NetzAnordnungErgebnis {
+  anordnung: 'frei' | 'gewerk';
+  lage: Lage;
+  /** Gewerk-Bänder (nur Anordnung „Zeilen nach Gewerk“) */
+  baender: GewerkBand<GewerkAnzeige>[];
+  /** Gewerke der Knoten in Anzeigereihenfolge (für Legende) */
+  gewerke: GewerkAnzeige[];
+  gewerkVon: (v: VorgangMitEbene) => GewerkAnzeige;
+}
+
+/**
+ * Lage aller Netzplan-Knoten für Bildschirm und Druck: frei (E-20) oder in Zeilen je Gewerk
+ * (E-106). Sammelvorgänge erscheinen im Netzplan nicht.
+ */
+export function netzAnordnen(daten: PlanDaten): NetzAnordnungErgebnis {
+  const termine = daten.berechnung.ok ? daten.berechnung.termine : {};
+  const knoten = daten.vorgaenge.filter((v) => v.typ !== 'sammel');
+  const kanten = daten.beziehungen.map((b) => ({ von: b.von_id, nach: b.nach_id }));
+  const gewerke = gewerkReihenfolge(
+    daten.gewerke,
+    knoten.map((v) => v.gewerk),
+  );
+  const gewerkVon = (v: VorgangMitEbene) => gewerkZu(daten.gewerke, v.gewerk);
+  if (daten.plan.netz_anordnung === 'gewerk' && knoten.length > 0) {
+    const { lage, baender } = gewerkZeilenLayout(
+      knoten.map((v) => ({
+        id: v.id,
+        gewerk: v.gewerk,
+        x: v.netz_gx,
+        faz: termine[v.id]?.faz ?? 0,
+      })),
+      kanten,
+      gewerke,
+    );
+    return { anordnung: 'gewerk', lage, baender, gewerke, gewerkVon };
+  }
+  const lage = netzLayout(
+    knoten.map((v) => ({ id: v.id, x: v.netz_x, y: v.netz_y, faz: termine[v.id]?.faz ?? 0 })),
+    kanten,
+  );
+  return { anordnung: 'frei', lage, baender: [], gewerke, gewerkVon };
+}
+
+/** Bänder je Gewerk hinter den Knoten: Hintergrund im Wechsel, Farbstreifen, Name und Kurzzeichen. */
+export function GewerkBaender({
+  baender,
+  breite,
+  x = 0,
+}: {
+  baender: readonly GewerkBand<GewerkAnzeige>[];
+  breite: number;
+  x?: number;
+}) {
+  return (
+    <g className="np-baender">
+      {baender.map((b, i) => (
+        <g key={b.gewerk.name || '–'} transform={`translate(${x},${b.y})`}>
+          <rect width={breite} height={b.hoehe} className={`np-band${i % 2 ? '' : ' gerade'}`} />
+          <rect width={6} height={b.hoehe} fill={b.gewerk.farbe} />
+          <text x={16} y={b.hoehe / 2 - (b.gewerk.kuerzel ? 2 : -4)} className="np-bandname">
+            {kuerzen(b.gewerk.name || 'ohne Gewerk', 22)}
+          </text>
+          {b.gewerk.kuerzel && (
+            <text x={16} y={b.hoehe / 2 + 14} className="np-bandkuerzel" fill={b.gewerk.farbe}>
+              {b.gewerk.kuerzel}
+            </text>
+          )}
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** Legende der Gewerke (Farbe, Kurzzeichen, Name) für Ansicht und Druck (E-107). */
+export function GewerkLegende({ gewerke }: { gewerke: readonly GewerkAnzeige[] }) {
+  if (!gewerke.some((g) => g.name)) return null;
+  return (
+    <span className="np-gewerklegende">
+      {gewerke.map((g) => (
+        <span key={g.name || '–'} className="np-gewerklegende-eintrag">
+          <span className="np-gewerkfarbe" style={{ background: g.farbe }} />
+          {g.kuerzel && <b>{g.kuerzel}</b>} {g.name || 'ohne Gewerk'}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export { ZEILEN };

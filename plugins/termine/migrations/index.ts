@@ -1,4 +1,5 @@
 import { neueId, type Migration } from '@bautakt/kern';
+import { gewerkFarbe, gewerkNamenAusVorgaengen, kuerzelVorschlag } from '../gemeinsam/gewerke.js';
 
 /** Schema-Migrationen des Plugins „termine“ – nur anhängen, nie ändern. */
 export const MIGRATIONEN: readonly Migration[] = [
@@ -218,5 +219,46 @@ export const MIGRATIONEN: readonly Migration[] = [
       CREATE INDEX t_mta_termin_b ON t_mta_termin (bericht_id);
       CREATE INDEX t_mta_termin_v ON t_mta_termin (vorgang_id);
     `,
+  },
+  {
+    version: 8,
+    name: 'Gewerke je Projekt, Netzplan in Gewerk-Zeilen (E-105–E-108)',
+    sql: `
+      CREATE TABLE t_gewerk (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        kuerzel TEXT NOT NULL DEFAULT '',
+        farbe TEXT NOT NULL,
+        reihenfolge REAL NOT NULL
+      );
+      CREATE TABLE t_gewerk_stand (
+        id TEXT PRIMARY KEY, stand_id TEXT NOT NULL, orig_id TEXT NOT NULL,
+        name TEXT, kuerzel TEXT, farbe TEXT, reihenfolge REAL
+      );
+      CREATE INDEX t_gewerk_stand_s ON t_gewerk_stand (stand_id);
+      ALTER TABLE t_plan ADD COLUMN netz_anordnung TEXT NOT NULL DEFAULT 'frei';
+      ALTER TABLE t_plan_stand ADD COLUMN netz_anordnung TEXT;
+      ALTER TABLE t_vorgang ADD COLUMN netz_gx REAL;
+      ALTER TABLE t_vorgang_stand ADD COLUMN netz_gx REAL;
+    `,
+    // Bisherige Gewerk-Texte der Vorgänge werden Einträge der Gewerkeliste (Farbe wie bisher)
+    daten(db) {
+      const namen = gewerkNamenAusVorgaengen(
+        db.alle<{ gewerk: string }>('SELECT gewerk FROM t_vorgang').map((v) => v.gewerk),
+      );
+      const kuerzel: string[] = [];
+      namen.forEach((name, i) => {
+        const k = kuerzelVorschlag(name, kuerzel);
+        kuerzel.push(k);
+        db.ausfuehren(
+          'INSERT INTO t_gewerk (id, name, kuerzel, farbe, reihenfolge) VALUES (?, ?, ?, ?, ?)',
+          neueId(),
+          name,
+          k,
+          gewerkFarbe(name),
+          i + 1,
+        );
+      });
+    },
   },
 ];

@@ -6,18 +6,24 @@ import { BeziehungDialog, PlanDialog, VorgangDialog } from './Dialoge.js';
 import { ExportDialog } from './ExportDialog.js';
 import { KeinPlan, Kennzahlen, PlanLeiste } from './gemeinsam.js';
 import { StaendeDialog } from './StaendeDialog.js';
+import { GewerkeDialog } from './GewerkeDialog.js';
 import {
+  GewerkBaender,
+  GewerkLegende,
   NetzKantenLinie,
   NetzKnotenInhalt,
   NetzPfeilMarker,
   knotenKlasse,
+  netzAnordnen,
   netzKanten,
 } from './netzgrafik.js';
-import { KNOTEN, netzLayout } from './netzlayout.js';
+import { KNOTEN, ZEILEN } from './netzlayout.js';
 import { setzen, useZustand } from './zustand.js';
 
 type DialogZustand =
-  { art: 'vorgang' | 'beziehung'; id: string } | { art: 'plan' | 'staende' | 'export' } | null;
+  | { art: 'vorgang' | 'beziehung'; id: string }
+  | { art: 'plan' | 'staende' | 'export' | 'gewerke' }
+  | null;
 type Punkt = { x: number; y: number };
 
 /**
@@ -42,20 +48,16 @@ export function NetzplanAnsicht({ api, status, datenstand }: AnsichtProps) {
     [daten],
   );
   const termine = daten?.berechnung.ok ? daten.berechnung.termine : {};
-  const lage = useMemo(() => {
-    const t = daten?.berechnung.ok ? daten.berechnung.termine : {};
-    return netzLayout(
-      knoten.map((v) => ({ id: v.id, x: v.netz_x, y: v.netz_y, faz: t[v.id]?.faz ?? 0 })),
-      (daten?.beziehungen ?? []).map((b) => ({ von: b.von_id, nach: b.nach_id })),
-    );
-  }, [knoten, daten]);
-  const pos = (id: string): Punkt => verschoben[id] ?? lage.get(id) ?? { x: 0, y: 0 };
+  const anordnung = useMemo(() => (daten ? netzAnordnen(daten) : null), [daten]);
+  const lage = anordnung?.lage;
+  const inZeilen = anordnung?.anordnung === 'gewerk';
+  const pos = (id: string): Punkt => verschoben[id] ?? lage?.get(id) ?? { x: 0, y: 0 };
   const kritischeBez = new Set(daten?.berechnung.ok ? daten.berechnung.kritischeBeziehungen : []);
 
   if (ladefehler) return <p className="fehler">{ladefehler}</p>;
   if (plaene === null) return <p className="leise">Lädt …</p>;
   if (plaene.length === 0) return <KeinPlan nurLesen={nurLesen} befehl={befehl} />;
-  if (!daten) return <p className="leise">Lädt …</p>;
+  if (!daten || !anordnung) return <p className="leise">Lädt …</p>;
 
   const svgPunkt = (e: PointerEvent): Punkt => {
     const r = svgRef.current?.getBoundingClientRect();
@@ -68,7 +70,12 @@ export function NetzplanAnsicht({ api, status, datenstand }: AnsichtProps) {
     });
 
   const breite = Math.max(800, ...knoten.map((v) => pos(v.id).x + KNOTEN.breite + KNOTEN.rand));
-  const hoehe = Math.max(500, ...knoten.map((v) => pos(v.id).y + KNOTEN.hoehe + KNOTEN.rand));
+  const hoehe = Math.max(
+    500,
+    ...knoten.map((v) => pos(v.id).y + KNOTEN.hoehe + KNOTEN.rand),
+    ...anordnung.baender.map((b) => b.y + b.hoehe + KNOTEN.rand),
+  );
+  const minX = inZeilen ? KNOTEN.rand + ZEILEN.kopf - 20 : 0;
 
   const kanten = netzKanten(daten.beziehungen, pos);
 
@@ -99,12 +106,37 @@ export function NetzplanAnsicht({ api, status, datenstand }: AnsichtProps) {
             +
           </button>
         </div>
+        <div className="tp-gruppe">
+          <label title="Anordnung des Netzplans (gilt auch für den Export)">
+            Anordnung{' '}
+            <select
+              value={daten.plan.netz_anordnung}
+              disabled={nurLesen}
+              onChange={(e) => {
+                setVerschoben({});
+                void befehl('plan.aendern', { id: daten.plan.id, netz_anordnung: e.target.value });
+              }}
+            >
+              <option value="frei">frei</option>
+              <option value="gewerk">Zeilen nach Gewerk</option>
+            </select>
+          </label>
+          <button
+            onClick={() => setDialog({ art: 'gewerke' })}
+            title="Gewerke des Projekts: Name, Kurzzeichen, Farbe, Reihenfolge"
+          >
+            Gewerke …
+          </button>
+        </div>
         {!nurLesen && (
           <div className="tp-gruppe">
             <button
               onClick={() => {
                 setVerschoben({});
-                void befehl('netz.zuruecksetzen', { planId: daten.plan.id });
+                void befehl('netz.zuruecksetzen', {
+                  planId: daten.plan.id,
+                  anordnung: anordnung.anordnung,
+                });
               }}
               title="Alle manuell verschobenen Knoten wieder automatisch anordnen"
             >
@@ -123,8 +155,8 @@ export function NetzplanAnsicht({ api, status, datenstand }: AnsichtProps) {
           </div>
         )}
         <span className="leise">
-          Knoten ziehen = verschieben · am Punkt rechts ziehen = verbinden · Doppelklick =
-          Eigenschaften
+          Knoten ziehen = verschieben{inZeilen ? ' (waagerecht)' : ''} · am Punkt rechts ziehen =
+          verbinden · Doppelklick = Eigenschaften
         </span>
       </div>
 
@@ -180,7 +212,10 @@ export function NetzplanAnsicht({ api, status, datenstand }: AnsichtProps) {
               d.bewegt = true;
               setVerschoben((v) => ({
                 ...v,
-                [d.id]: { x: Math.max(0, d.ursprung.x + dx), y: Math.max(0, d.ursprung.y + dy) },
+                // In Gewerk-Zeilen bestimmt das Gewerk die Zeile: nur waagerecht (E-106)
+                [d.id]: inZeilen
+                  ? { x: Math.max(minX, d.ursprung.x + dx), y: d.ursprung.y }
+                  : { x: Math.max(0, d.ursprung.x + dx), y: Math.max(0, d.ursprung.y + dy) },
               }));
             }}
             onPointerUp={(e) => {
@@ -196,12 +231,14 @@ export function NetzplanAnsicht({ api, status, datenstand }: AnsichtProps) {
               if (d?.bewegt) {
                 const p = verschoben[d.id];
                 if (p) {
-                  void befehl('netz.position', { positionen: [{ id: d.id, x: p.x, y: p.y }] }).then(
-                    () =>
-                      setVerschoben((v) => {
-                        const { [d.id]: _weg, ...rest } = v;
-                        return rest;
-                      }),
+                  void befehl('netz.position', {
+                    positionen: [{ id: d.id, x: p.x, y: p.y }],
+                    anordnung: anordnung.anordnung,
+                  }).then(() =>
+                    setVerschoben((v) => {
+                      const { [d.id]: _weg, ...rest } = v;
+                      return rest;
+                    }),
                   );
                 }
               }
@@ -209,6 +246,7 @@ export function NetzplanAnsicht({ api, status, datenstand }: AnsichtProps) {
           >
             <NetzPfeilMarker />
             <g transform={`scale(${zoom})`}>
+              {inZeilen && <GewerkBaender baender={anordnung.baender} breite={breite} />}
               {kanten.map((k) => {
                 const krit = kritischeBez.has(k.b.id);
                 return (
@@ -251,9 +289,19 @@ export function NetzplanAnsicht({ api, status, datenstand }: AnsichtProps) {
                     onDoubleClick={() => setDialog({ art: 'vorgang', id: v.id })}
                   >
                     <title>
-                      {`${v.nr} ${v.name}${v.rolle ? `\nRolle: ${v.rolle}` : ''}${v.info_braucht ? `\nbraucht: ${v.info_braucht}` : ''}${v.info_liefert ? `\nliefert: ${v.info_liefert}` : ''}${v.quelle_annahme ? `\nQuelle/Annahme: ${v.quelle_annahme}` : ''}`}
+                      {`${v.nr} ${v.name}${
+                        v.gewerk
+                          ? `
+Gewerk: ${v.gewerk}`
+                          : ''
+                      }${v.rolle ? `\nRolle: ${v.rolle}` : ''}${v.info_braucht ? `\nbraucht: ${v.info_braucht}` : ''}${v.info_liefert ? `\nliefert: ${v.info_liefert}` : ''}${v.quelle_annahme ? `\nQuelle/Annahme: ${v.quelle_annahme}` : ''}`}
                     </title>
-                    <NetzKnotenInhalt v={v} t={t} rollen={daten.plan.art === 'rollen'} />
+                    <NetzKnotenInhalt
+                      v={v}
+                      t={t}
+                      rollen={daten.plan.art === 'rollen'}
+                      gewerk={anordnung.gewerkVon(v)}
+                    />
                     {!nurLesen && (
                       <circle
                         cx={w}
@@ -296,6 +344,7 @@ export function NetzplanAnsicht({ api, status, datenstand }: AnsichtProps) {
         <span className="leise">
           Zeiten in AT, Zeitpunkte ab 0 (DIN 69900). Rot = kritischer Weg.
         </span>
+        <GewerkLegende gewerke={anordnung.gewerke} />
       </div>
 
       {dialog?.art === 'vorgang' && (
@@ -327,6 +376,18 @@ export function NetzplanAnsicht({ api, status, datenstand }: AnsichtProps) {
       )}
       {dialog?.art === 'plan' && (
         <PlanDialog
+          daten={daten}
+          nurLesen={nurLesen}
+          befehl={befehl}
+          fehler={fehler}
+          onSchliessen={() => {
+            setDialog(null);
+            setFehler(null);
+          }}
+        />
+      )}
+      {dialog?.art === 'gewerke' && (
+        <GewerkeDialog
           daten={daten}
           nurLesen={nurLesen}
           befehl={befehl}

@@ -201,7 +201,12 @@ export function ModellAnsicht({ api, status, datenstand }: AnsichtProps) {
         if (b === 0) return 0;
         const g = globalIds.get(schluessel(m, e));
         const zu = zustand4d(m, g);
-        const sz = zustand4dSzene(zu, zr.plan.get(`${m}:${g}`)?.gewerk ?? '', optionen);
+        const sz = zustand4dSzene(
+          zu,
+          zr.plan.get(`${m}:${g}`)?.gewerk ?? '',
+          optionen,
+          vd.plan?.gewerke,
+        );
         if (b === 2 && sz.code !== 0) return 2;
         if (sz.farbe) farben.set(schluessel(m, e), sz.farbe);
         return sz.code;
@@ -221,6 +226,7 @@ export function ModellAnsicht({ api, status, datenstand }: AnsichtProps) {
     globalIds,
     zr,
     fertig,
+    vd.plan?.gewerke,
   ]);
 
   const zaehler = useMemo(
