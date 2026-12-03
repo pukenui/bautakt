@@ -21,6 +21,13 @@
   Anthropic übertragen werden dürfen. Texte für Freitextfelder schreibt Claude nur auf Wunsch,
   gekennzeichnet als „[KI-Entwurf]“ – bitte prüfen und die Kennzeichnung danach selbst
   entfernen.
+- **Claude-Anbindung (MCP)** (Menü **Extras**): Wie bei FreeCAD kann Claude in Claude Desktop
+  oder Claude Code direkt mit Bautakt arbeiten – mit dem Projekt, das hier geöffnet ist.
+  Einschalten, **In Claude Desktop eintragen** und Claude Desktop neu starten; für Claude Code
+  den angezeigten Befehl kopieren. Claude kann dann lesen, Änderungen sofort ausführen
+  (Rückgängig wie jede Änderung, im Änderungsprotokoll als „Claude (MCP)“), Ansichten zeigen,
+  Bildschirmfotos und Exporte erstellen und IFC-Dateien einlesen. Ist die Anbindung an, zeigt
+  der Kopf **● MCP**. Bautakt braucht dafür keinen API-Schlüssel.
 
 ### Tastenkürzel (überall)
 

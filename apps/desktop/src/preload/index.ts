@@ -36,6 +36,11 @@ const api: BautaktApi = {
     abfrage: (plugin, name, argumente) => aufruf('global:abfrage', { plugin, name, argumente }),
     aktion: (plugin, name, daten) => aufruf('global:aktion', { plugin, name, daten }),
   },
+  mcp: {
+    status: () => aufruf('mcp:status'),
+    setzen: (an) => aufruf('mcp:setzen', an),
+    eintragen: () => aufruf('mcp:eintragen'),
+  },
   on(name, fn) {
     if (!(MELDUNGEN as readonly string[]).includes(name))
       throw new Error(`Unbekannte Meldung ${name}`);

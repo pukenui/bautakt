@@ -72,29 +72,35 @@ export async function exportieren(
   preload: string,
   seiteLaden: (w: BrowserWindow, hash: string) => Promise<void>,
   dateiExport: DateiExport,
+  /** Fester Zielpfad ohne Dialog (Claude-Anbindung, E-112) */
+  zielFest?: string,
 ): Promise<string | null> {
   // Datei-Export eines Plugins (Excel, E-25): erst erzeugen, dann speichern
   if (auftrag.format === 'xlsx' || auftrag.format === 'xml') {
     const [plugin = '', format = ''] = auftrag.ansicht.split('.');
     const { daten, info } = await dateiExport(plugin, format, auftrag.parameter);
-    const ziel = await zielWaehlen(
-      hauptfenster,
-      `Als ${info.beschreibung} exportieren`,
-      auftrag.dateiname,
-      info.endung,
-      info.beschreibung,
-    );
+    const ziel =
+      zielFest ??
+      (await zielWaehlen(
+        hauptfenster,
+        `Als ${info.beschreibung} exportieren`,
+        auftrag.dateiname,
+        info.endung,
+        info.beschreibung,
+      ));
     if (!ziel) return null;
     fs.writeFileSync(ziel, daten);
     return ziel;
   }
-  const ziel = await zielWaehlen(
-    hauptfenster,
-    auftrag.format === 'pdf' ? 'Als PDF exportieren (A3 quer)' : 'Als PNG exportieren',
-    auftrag.dateiname,
-    auftrag.format,
-    auftrag.format.toUpperCase(),
-  );
+  const ziel =
+    zielFest ??
+    (await zielWaehlen(
+      hauptfenster,
+      auftrag.format === 'pdf' ? 'Als PDF exportieren (A3 quer)' : 'Als PNG exportieren',
+      auftrag.dateiname,
+      auftrag.format,
+      auftrag.format.toUpperCase(),
+    ));
   if (!ziel) return null;
 
   const w = new BrowserWindow({

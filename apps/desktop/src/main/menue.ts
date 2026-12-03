@@ -66,6 +66,10 @@ export function menueErstellen(senden: Senden): Menu {
       ],
     },
     {
+      label: '&Extras',
+      submenu: [punkt('&Claude-Anbindung (MCP) …', 'mcp')],
+    },
+    {
       label: '&Hilfe',
       submenu: [punkt('Hilfe zur Ansicht', 'hilfe', 'F1')],
     },

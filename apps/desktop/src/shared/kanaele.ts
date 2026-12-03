@@ -20,6 +20,9 @@ export const AUFRUFE = [
   'anhang:waehlen',
   'anhang:oeffnen',
   'global:aktion',
+  'mcp:status',
+  'mcp:setzen',
+  'mcp:eintragen',
 ] as const;
 
 export type Aufruf = (typeof AUFRUFE)[number];
@@ -32,4 +35,6 @@ export const MELDUNGEN = [
   'hinweis',
   'menue',
   'globalGeaendert',
+  'steuern',
+  'mcpStatus',
 ] as const;

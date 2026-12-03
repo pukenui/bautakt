@@ -1,7 +1,14 @@
-import type { Antwort, MenueAktion, Meldungen, ProjektStatus } from '@bautakt/kern/vertrag';
+import type {
+  Antwort,
+  McpStatus,
+  MenueAktion,
+  Meldungen,
+  ProjektStatus,
+} from '@bautakt/kern/vertrag';
 import { BegriffErklaerung, Glossar, LeereAnsicht, Markdown, zeitAnzeigen } from '@bautakt/ui';
 import hilfeAllgemein from '../../../../../hilfe/allgemein.md?raw';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ClaudeAnbindung } from './ClaudeAnbindung';
 import { RENDERER_PLUGINS } from './plugins';
 import { TOUR, TOUR_MERKER, Tour } from './Tour';
 
@@ -30,6 +37,9 @@ export function App() {
   // offene Plugin-Seitenleiste (immer nur eine; Hilfe und Seitenleiste schließen einander)
   const [leiste, setLeiste] = useState<string | null>(null);
   const [hilfeTeil, setHilfeTeil] = useState<'ansicht' | 'glossar'>('ansicht');
+  // Claude-Anbindung über MCP (E-111)
+  const [mcpStatus, setMcpStatus] = useState<McpStatus | null>(null);
+  const [mcpOffen, setMcpOffen] = useState(false);
   // Erststart-Tour (E-84): einmal automatisch, danach über die Hilfe
   const [tourOffen, setTourOffen] = useState(() => !localStorage.getItem(TOUR_MERKER));
   const tourEnde = useCallback(() => {
@@ -72,6 +82,8 @@ export function App() {
         case 'hilfe':
           setLeiste(null);
           return setHilfeOffen((o) => !o);
+        case 'mcp':
+          return setMcpOffen(true);
       }
     },
     [ergebnis, zeigen],
@@ -79,6 +91,7 @@ export function App() {
 
   useEffect(() => {
     void api.projekt.status().then(setStatus);
+    void api.mcp.status().then(setMcpStatus);
     const abos = [
       api.on('status', setStatus),
       api.on('datenGeaendert', () => setDatenstand((n) => n + 1)),
@@ -89,6 +102,13 @@ export function App() {
       }),
       api.on('hinweis', zeigen),
       api.on('menue', (a) => void ausfuehren(a)),
+      api.on('mcpStatus', setMcpStatus),
+      // Claude zeigt etwas (E-112): Reiter wechseln, Plugins wählen Plan/Vorgang/Bauteile aus
+      api.on('steuern', (a) => {
+        if (a.ansicht && [...ansichten, ...globaleAnsichten].some((x) => x.id === a.ansicht))
+          setAktiveAnsicht(a.ansicht);
+        window.dispatchEvent(new CustomEvent('bautakt:steuern', { detail: a }));
+      }),
     ];
     return () => abos.forEach((ab) => ab());
   }, [ausfuehren, zeigen]);
@@ -157,6 +177,15 @@ export function App() {
         </nav>
         {!status && (
           <div className="kopf-aktionen">
+            {mcpStatus?.laeuft && (
+              <button
+                className="mcp-marke"
+                title="Claude-Anbindung (MCP) ist eingeschaltet – Claude kann mit diesem Projekt arbeiten"
+                onClick={() => setMcpOffen(true)}
+              >
+                ● MCP
+              </button>
+            )}
             <button data-tour="hilfe" onClick={() => void ausfuehren('hilfe')} title="Hilfe (F1)">
               ? Hilfe
             </button>
@@ -201,6 +230,15 @@ export function App() {
                   {l.titel}
                 </button>
               ))}
+              {mcpStatus?.laeuft && (
+                <button
+                  className="mcp-marke"
+                  title="Claude-Anbindung (MCP) ist eingeschaltet – Claude kann mit diesem Projekt arbeiten"
+                  onClick={() => setMcpOffen(true)}
+                >
+                  ● MCP
+                </button>
+              )}
               <button data-tour="hilfe" onClick={() => void ausfuehren('hilfe')} title="Hilfe (F1)">
                 ? Hilfe
               </button>
@@ -327,6 +365,9 @@ export function App() {
       </footer>
       <BegriffErklaerung />
       {tourOffen && <Tour schritte={TOUR} onEnde={tourEnde} />}
+      {mcpOffen && (
+        <ClaudeAnbindung api={api} status={mcpStatus} onSchliessen={() => setMcpOffen(false)} />
+      )}
     </div>
   );
 }

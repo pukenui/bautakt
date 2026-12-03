@@ -23,6 +23,8 @@ export interface AnsichtZustand {
   messen: boolean;
   /** Bauteilliste nach Geschoss oder nach Kostengruppe (B2) */
   gliederung: 'geschoss' | 'kg' | 'din277';
+  /** Von Claude gezeigte Bauteile (MCP, E-112): auswählen und heranzoomen, dann leeren */
+  fokus: { refs: { m: string; g: string }[]; nr: number } | null;
   /** Bauablauf-Simulation (4D, E-103) */
   vierd: {
     aktiv: boolean;
@@ -48,6 +50,7 @@ let zustand: AnsichtZustand = {
   schnitt: { art: 'aus' },
   messen: false,
   gliederung: 'geschoss',
+  fokus: null,
   vierd: {
     aktiv: false,
     planId: null,

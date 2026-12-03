@@ -50,6 +50,33 @@ export interface BefehlAntwort {
   eingefuegt: { tabelle: string; id: string }[];
 }
 
+/** Claude-Anbindung über MCP (E-109–E-112): Zustand für die Oberfläche. */
+export interface McpStatus {
+  /** Schalter in Bautakt (App-Datenordner), Standard aus */
+  an: boolean;
+  /** Brücke lauscht (127.0.0.1) */
+  laeuft: boolean;
+  fehler: string | null;
+  /** In der Konfiguration von Claude Desktop eingetragen */
+  eingetragen: boolean;
+  /** Pfad der Konfiguration von Claude Desktop */
+  konfigPfad: string;
+  /** Befehl für Claude Code zum Kopieren */
+  claudeCodeBefehl: string;
+  /** Letzter Werkzeugaufruf (UTC) und Name */
+  letzterAufruf: { zeit: string; werkzeug: string } | null;
+}
+
+/** Ansicht steuern (E-112): Claude zeigt dem Nutzer, worüber es spricht. */
+export interface SteuerAuftrag {
+  /** ID der Ansicht, z. B. "termine.plan" */
+  ansicht?: string;
+  planId?: string;
+  vorgangId?: string;
+  /** Bauteile im Modell auswählen und heranzoomen */
+  bauteile?: { m: string; g: string }[];
+}
+
 /** Push-Nachrichten Main → Renderer. */
 export interface Meldungen {
   /** Projekt geöffnet/geschlossen/geändert; null = kein Projekt offen. */
@@ -62,6 +89,10 @@ export interface Meldungen {
   menue: MenueAktion;
   /** Globale Daten eines Plugins (z. B. Bibliothek) wurden geändert. */
   globalGeaendert: { plugin: string };
+  /** Claude (MCP) möchte eine Ansicht zeigen. */
+  steuern: SteuerAuftrag;
+  /** Zustand der Claude-Anbindung hat sich geändert. */
+  mcpStatus: McpStatus;
 }
 
 export type MenueAktion =
@@ -73,7 +104,8 @@ export type MenueAktion =
   | 'schliessen'
   | 'rueckgaengig'
   | 'wiederholen'
-  | 'hilfe';
+  | 'hilfe'
+  | 'mcp';
 
 export interface BautaktApi {
   projekt: {
@@ -130,6 +162,14 @@ export interface BautaktApi {
     abfrage<T = unknown>(plugin: string, name: string, argumente?: unknown): Promise<Antwort<T>>;
     /** Änderung (versioniert, ohne Undo, E-51). */
     aktion<T = unknown>(plugin: string, name: string, daten: unknown): Promise<Antwort<T>>;
+  };
+  /** Claude-Anbindung über MCP (E-111). */
+  mcp: {
+    status(): Promise<McpStatus>;
+    /** Schalter ein/aus */
+    setzen(an: boolean): Promise<Antwort<McpStatus>>;
+    /** In die Konfiguration von Claude Desktop eintragen; liefert den Pfad. */
+    eintragen(): Promise<Antwort<string>>;
   };
   /** Abonniert eine Push-Nachricht; Rückgabe beendet das Abo. */
   on<K extends keyof Meldungen>(name: K, fn: (daten: Meldungen[K]) => void): () => void;

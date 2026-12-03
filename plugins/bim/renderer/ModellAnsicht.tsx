@@ -358,6 +358,27 @@ export function ModellAnsicht({ api, status, datenstand }: AnsichtProps) {
     szene.einpassen(box.isEmpty() ? szene.grenzen() : box, ansicht);
   };
 
+  // Von Claude gezeigte Bauteile (MCP, E-112): sichtbar machen, auswählen, heranzoomen
+  useEffect(() => {
+    const geladen =
+      !!modelle && modelle.every((m) => fertig.szene === szene && fertig.ids.has(m.id));
+    if (!z.fokus || !szene || !geladen) return;
+    const gesucht = new Set(z.fokus.refs.map((r) => `${r.m}:${r.g}`));
+    const treffer = alleBauteile.filter((b) => gesucht.has(`${b.modell_id}:${b.globalid}`));
+    if (treffer.length === 0) return setzen({ fokus: null });
+    const versteckt = new Set(z.versteckt);
+    treffer.forEach((b) => versteckt.delete(schluessel(b.modell_id, b.express_id)));
+    const erstes = treffer[0];
+    setzen({
+      fokus: null,
+      versteckt,
+      ...(erstes ? { auswahl: { modellId: erstes.modell_id, expressId: erstes.express_id } } : {}),
+    });
+    const menge = new Set(treffer.map((b) => schluessel(b.modell_id, b.express_id)));
+    const box = szene.grenzen((m, e) => menge.has(schluessel(m, e)));
+    if (!box.isEmpty()) szene.einpassen(box, 'iso');
+  }, [z.fokus, z.versteckt, szene, fertig, modelle, alleBauteile]);
+
   const isolieren = (bauteile: BauteilZeile[]) => {
     const behalten = new Set(bauteile.map((b) => schluessel(b.modell_id, b.express_id)));
     const versteckt = new Set<string>();

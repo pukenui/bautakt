@@ -6,7 +6,9 @@
   "type": "module",
   "exports": {
     "./main": "./main/index.ts",
-    "./renderer": "./renderer/index.tsx"
+    "./renderer": "./renderer/index.tsx",
+    "./agent": "./main/agent.ts",
+    "./werkzeuge": "./main/werkzeuge.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

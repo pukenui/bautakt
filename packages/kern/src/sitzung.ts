@@ -13,6 +13,7 @@ import { BautaktFehler } from './fehler.js';
 import { jetztUtc, neueId } from './id.js';
 import type {
   AbfrageDefinition,
+  BefehlBeschreibung,
   BautaktPlugin,
   ExportFunktion,
   ExportInfo,
@@ -327,6 +328,20 @@ export class ProjektSitzung {
 
   rueckgaengig(): boolean {
     return this.befehle.rueckgaengig();
+  }
+
+  /** Alle Befehle mit Titel und JSON-Schema (Claude-Anbindung, E-110). */
+  befehlsListe(): BefehlBeschreibung[] {
+    return this.befehle.liste();
+  }
+
+  /** Daten gegen das Schema eines Befehls prüfen, ohne ihn auszuführen. */
+  befehlPruefen(
+    plugin: string,
+    name: string,
+    daten: unknown,
+  ): { ok: true } | { ok: false; fehler: string } {
+    return this.befehle.pruefen(plugin, name, daten);
   }
 
   wiederholen(): boolean {

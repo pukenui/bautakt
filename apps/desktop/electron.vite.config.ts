@@ -11,8 +11,15 @@ const version = (
 // Workspace-Pakete sind devDependencies, liegen als TypeScript vor und werden mitgebündelt.
 export default defineConfig({
   main: {
+    define: { __APP_VERSION__: JSON.stringify(version) },
     build: {
-      rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts') } },
+      rollupOptions: {
+        input: {
+          index: resolve(__dirname, 'src/main/index.ts'),
+          // MCP-Server der Claude-Anbindung (E-109), von Claude als eigener Prozess gestartet
+          mcp: resolve(__dirname, 'src/mcp/server.ts'),
+        },
+      },
     },
   },
   preload: {

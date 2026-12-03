@@ -15,6 +15,8 @@ import path from 'node:path';
 import { z } from 'zod';
 import { AUFRUFE, MELDUNG_PRAEFIX, type Aufruf } from '../shared/kanaele';
 import { druckFenster, exportieren, exportSchema } from './export';
+import { McpBruecke } from './mcp';
+import { mcpWerkzeugAusfuehren } from './mcpWerkzeuge';
 import { menueErstellen } from './menue';
 import { PLUGINS } from './plugins';
 import { antwort, ProjektVerwaltung } from './projekt';
@@ -38,6 +40,51 @@ function globaleDatenOeffnen(): void {
   globaleDaten = GlobaleDaten.oeffnen(testOrdner || app.getPath('userData'), PLUGINS);
   globaleDaten.onGeaendert((plugin) => senden('globalGeaendert', { plugin }));
   claudeEinrichten(testOrdner || app.getPath('userData'));
+}
+
+/**
+ * Claude-Anbindung über MCP (E-109–E-112). Der MCP-Server ist dieses Programm im Node-Modus
+ * mit out/main/mcp.js (liest auch aus app.asar). Nur in Entwicklungs-Builds:
+ * BAUTAKT_TEST_CLAUDE_KONFIG ersetzt die Konfiguration von Claude Desktop (Rauchtests).
+ */
+let mcp: McpBruecke | null = null;
+function mcpEinrichten(): McpBruecke {
+  const test = app.isPackaged ? undefined : process.env['BAUTAKT_DATENORDNER'];
+  const testKonfig = app.isPackaged ? undefined : process.env['BAUTAKT_TEST_CLAUDE_KONFIG'];
+  mcp = new McpBruecke({
+    ordner: test || app.getPath('userData'),
+    programm: process.execPath,
+    skript: path.join(__dirname, 'mcp.js'),
+    claudeKonfig:
+      testKonfig || path.join(app.getPath('appData'), 'Claude', 'claude_desktop_config.json'),
+    gemeldet: (s) => senden('mcpStatus', s),
+    ausfuehren: (werkzeug, eingabe) =>
+      mcpWerkzeugAusfuehren(werkzeug, eingabe, {
+        sitzung: () => projekte.aktiv ?? null,
+        bildschirmfoto: async () => {
+          if (!fenster || fenster.isDestroyed()) return null;
+          let bild = await fenster.webContents.capturePage();
+          const { width } = bild.getSize();
+          if (width > 1600) bild = bild.resize({ width: 1600, quality: 'good' });
+          return bild.toPNG().toString('base64');
+        },
+        steuern: (auftrag) => senden('steuern', auftrag),
+        exportieren: async (auftrag, ziel) =>
+          (await exportieren(
+            auftrag,
+            fenster,
+            PRELOAD,
+            seiteLaden,
+            (p, f, par) => aktiveSitzung().dateiExport(p, f, par),
+            ziel,
+          )) ?? ziel,
+      }),
+  });
+  return mcp;
+}
+function mcpBruecke(): McpBruecke {
+  if (!mcp) throw new Error('Die Claude-Anbindung ist nicht verfügbar.');
+  return mcp;
 }
 
 /**
@@ -249,6 +296,9 @@ const handler: Record<Aufruf, (args: unknown[]) => unknown> = {
       const a = befehlSchema.omit({ grund: true }).parse(daten);
       return globale().aktion(a.plugin, a.name, a.daten);
     }),
+  'mcp:status': () => mcpBruecke().status(),
+  'mcp:setzen': ([an]) => antwort(() => mcpBruecke().setzen(z.boolean().parse(an))),
+  'mcp:eintragen': () => antwort(() => mcpBruecke().eintragen()),
 };
 
 /** Kanäle, die Druckfenster (Export) nutzen dürfen – nur lesend. */
@@ -347,6 +397,9 @@ if (!app.requestSingleInstanceLock()) {
       globalFehler = `Die Bibliothek konnte nicht geöffnet werden: ${(e as Error).message}`;
     }
     ipcRegistrieren();
+    void mcpEinrichten()
+      .beimStart()
+      .catch((e: unknown) => senden('hinweis', { text: String(e), art: 'fehler' }));
     Menu.setApplicationMenu(menueErstellen(senden));
     fensterErstellen();
     if (globalFehler) {
@@ -368,6 +421,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => {
+    mcp?.verbindungLoeschen();
     projekte.schliessen();
     globaleDaten?.schliessen();
     globaleDaten = null;

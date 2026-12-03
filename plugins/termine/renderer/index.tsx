@@ -1,4 +1,5 @@
 import { LeereAnsicht, type AnsichtProps, type RendererPlugin } from '@bautakt/ui';
+import type { SteuerAuftrag } from '@bautakt/kern/vertrag';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { PlanZeile } from '../gemeinsam/typen.js';
 import hilfeLinien from '../hilfe/liniendiagramm.md?raw';
@@ -139,6 +140,17 @@ function Plaene({ api, status, datenstand }: AnsichtProps) {
     </div>
   );
 }
+
+// Claude zeigt etwas (MCP, E-112): Plan und Vorgang auswählen
+if (typeof window !== 'undefined')
+  window.addEventListener('bautakt:steuern', (e) => {
+    const a = (e as CustomEvent<SteuerAuftrag>).detail;
+    if (a.planId || a.vorgangId)
+      setzen({
+        ...(a.planId ? { planId: a.planId } : {}),
+        ...(a.vorgangId ? { auswahl: a.vorgangId } : a.planId ? { auswahl: null } : {}),
+      });
+  });
 
 export const termineRenderer: RendererPlugin = {
   id: 'termine',
